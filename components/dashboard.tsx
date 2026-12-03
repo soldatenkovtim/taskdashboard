@@ -90,7 +90,7 @@ export default function Dashboard({
       "" | "active" | "done" | "on-time" | "changed" | "week"
     >(""),
     [sort, setSort] = useState(false),
-    [selected, setSelected] = useState<string | null>(null),
+    [selection, setSelection] = useState<{ id: string; deadline: boolean } | null>(null),
     [creating, setCreating] = useState(false),
     [setupOpen, setSetupOpen] = useState(false),
     [notifications, setNotifications] = useState(false),
@@ -350,7 +350,10 @@ export default function Dashboard({
           (b.deadline ? Date.parse(b.deadline) : Infinity)
         : b.created_at.localeCompare(a.created_at),
     );
-  const task = tasks.find((t) => t.id === selected);
+  function setSelected(id: string | null, deadline = false) {
+    setSelection(id ? { id, deadline } : null);
+  }
+  const task = tasks.find((t) => t.id === selection?.id);
   function navigate(v: View) {
     setView(v);
     setMobileNav(false);
@@ -965,6 +968,17 @@ export default function Dashboard({
                                     {t.completed_late && <b>С опозданием</b>}
                                   </div>
                                 </button>
+                                {!admin && t.assignee_id === data?.profile.id &&
+                                  !t.archived_at && t.status !== "done" &&
+                                  !pending.some((r) => r.task_id === t.id) && (
+                                    <button
+                                      className="card-reschedule"
+                                      onClick={() => setSelected(t.id, true)}
+                                    >
+                                      <Clock size={14} aria-hidden="true" />
+                                      {t.deadline ? "Запросить перенос" : "Предложить срок"}
+                                    </button>
+                                  )}
                                 <footer>
                                   <span className="assignee">
                                     <Avatar
@@ -1496,6 +1510,7 @@ export default function Dashboard({
           <TaskDrawer
             key={task.id}
             task={task}
+            openDeadlineForm={selection?.deadline}
             preview={setup}
             data={data}
             mutate={mutate}

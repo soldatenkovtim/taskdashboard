@@ -769,6 +769,16 @@ nav button:hover {
 .is-late .card-deadline {
   color: var(--muted);
 }
+.card-reschedule {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 8px;
+  padding: 6px 0;
+  color: var(--ink);
+  font-size: 12px;
+}
+.card-reschedule:hover { text-decoration: underline; }
 .task-card footer {
   border-top: 1px solid var(--line);
   display: flex;
