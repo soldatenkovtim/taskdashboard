@@ -51,6 +51,7 @@ before(async () => {
     readFileSync("supabase/migrations/006_required_task_deadline.sql", "utf8"),
   );
   await db.exec(readFileSync("supabase/migrations/010_shared_board.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/011_author_task_edits.sql", "utf8"));
   for (const [id, name] of [
     [admin, "Админ"],
     [employee, "Сотрудник"],
@@ -263,6 +264,32 @@ test("Версия предотвращает потерю обновлений;
     () => mutate(id, "status", { status: "done" }),
     /после проверки/,
   );
+});
+test("Автор исправляет текст и после переназначения, с проверкой версии и прав", async () => {
+  await identity(employee);
+  const id = await create("Черновик");
+  const edit = { title: "Исправлено", description: "Уточнение" };
+  await mutate(id, "update", edit);
+  await identity(admin);
+  await mutate(id, "update", { ...edit, priority: "high", assignee_id: other });
+  await identity(other);
+  await assert.rejects(() => mutate(id, "update", edit), /недоступно/);
+  await identity(employee);
+  const before = await get(id);
+  await assert.rejects(() => mutate(id, "update", { ...edit, priority: "low" }), /только название/);
+  await mutate(id, "update", { ...edit, title: "После переназначения" });
+  const after = await get(id);
+  assert.equal(after.title, "После переназначения");
+  assert.equal(after.description, edit.description);
+  assert.equal(after.assignee_id, other);
+  assert.equal(after.priority, "high");
+  assert.equal(after.version, before.version + 1);
+  await assert.rejects(() => action("update", { ...edit, id, version: before.version }), /уже изменена/);
+  await assert.rejects(() => mutate(id, "status", { status: "progress" }), /недоступна/);
+  await identity(admin);
+  await mutate(id, "archive");
+  await identity(employee);
+  await assert.rejects(() => mutate(id, "update", edit), /восстановите/);
 });
 test("Блокировка отбирает чтение и операции; уведомления изолированы", async () => {
   await identity(admin);

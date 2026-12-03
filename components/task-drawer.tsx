@@ -99,8 +99,8 @@ export function TaskForm({
     const payload = {
       title: form.get("title"),
       description: form.get("description"),
-      priority: form.get("priority"),
-      assignee_id: admin ? form.get("assignee_id") : data.profile.id,
+      ...(!task || admin ? { priority: form.get("priority") } : {}),
+      ...(admin ? { assignee_id: form.get("assignee_id") } : {}),
       ...(!task
         ? { deadline: utc(form.get("deadline")) }
         : { id: task.id, version: baseVersion }),
@@ -141,28 +141,30 @@ export function TaskForm({
           Поддерживается Markdown: **жирный**, *курсив*, списки и ссылки.
         </small>
       </label>
-      <div className="form-grid">
-        {admin && (
+      {(!task || admin) && (
+        <div className="form-grid">
+          {admin && (
+            <TaskSelect
+              label="Исполнитель *"
+              name="assignee_id"
+              defaultValue={task?.assignee_id ?? data.profile.id}
+              options={data.profiles
+                .filter((p) => p.access_status === "active")
+                .map((p) => ({ value: p.id, label: p.name }))}
+            />
+          )}
           <TaskSelect
-            label="Исполнитель *"
-            name="assignee_id"
-            defaultValue={task?.assignee_id ?? data.profile.id}
-            options={data.profiles
-              .filter((p) => p.access_status === "active")
-              .map((p) => ({ value: p.id, label: p.name }))}
+            label="Приоритет"
+            name="priority"
+            defaultValue={task?.priority ?? "medium"}
+            options={[
+              { value: "low", label: "Низкий" },
+              { value: "medium", label: "Обычный" },
+              { value: "high", label: "Высокий" },
+            ]}
           />
-        )}
-        <TaskSelect
-          label="Приоритет"
-          name="priority"
-          defaultValue={task?.priority ?? "medium"}
-          options={[
-            { value: "low", label: "Низкий" },
-            { value: "medium", label: "Обычный" },
-            { value: "high", label: "Высокий" },
-          ]}
-        />
-      </div>
+        </div>
+      )}
       {!task && (
         <TaskDateTime
           label={admin ? "Дедлайн *" : "Предложить дедлайн *"}
@@ -194,6 +196,7 @@ export function TaskForm({
 }
 export function TaskDrawer({
   task: t,
+  openDeadlineForm = false,
   preview = false,
   data,
   mutate,
@@ -203,6 +206,7 @@ export function TaskDrawer({
   onClose,
 }: {
   task: Task;
+  openDeadlineForm?: boolean;
   preview?: boolean;
   data: Data;
   mutate: Mutate;
@@ -212,15 +216,20 @@ export function TaskDrawer({
   onClose: () => void;
 }) {
   const [editing, setEditing] = useState(false),
-    [deadlineForm, setDeadlineForm] = useState(false),
+    [deadlineForm, setDeadlineForm] = useState(openDeadlineForm),
     [returnForm, setReturnForm] = useState(false),
     [comment, setComment] = useState("");
   const admin = data.profile.role === "admin",
+    canEditDetails =
+      (admin || t.created_by === data.profile.id) &&
+      !t.archived_at &&
+      t.status !== "done",
     canEdit = admin || t.assignee_id === data.profile.id,
     assignee = data.profiles.find((p) => p.id === t.assignee_id),
     request = data.requests.find(
       (r) => r.task_id === t.id && r.status === "pending",
     ),
+    canChangeDeadline = canEdit && !request && !t.archived_at && t.status !== "done",
     metrics = durations(t, data.events, now);
   const entries = [
     ...data.events
@@ -236,7 +245,7 @@ export function TaskDrawer({
     ms < 3600000
       ? `${Math.max(0, Math.round(ms / 60000))} мин`
       : `${Math.round((ms / 3600000) * 10) / 10} ч`;
-  if (editing)
+  if (editing && canEditDetails)
     return (
       <TaskForm
         data={data}
@@ -256,7 +265,7 @@ export function TaskDrawer({
               ? "↓ Низкий приоритет"
               : "— Обычный приоритет"}
         </span>
-        {admin && !t.archived_at && t.status !== "done" && (
+        {canEditDetails && (
           <button
             className="icon-button"
             aria-label="Редактировать задачу"
@@ -294,6 +303,100 @@ export function TaskDrawer({
           </>
         )}
       </div>
+      {request && (
+        <div className="deadline-request">
+          <span className="eyebrow">СРОК НА СОГЛАСОВАНИИ</span>
+          <h3>{date(request.proposed_deadline, true)}</h3>
+          <p>{request.reason || "Предложен первоначальный срок"}</p>
+          <small>Официальный срок не изменится до принятия запроса.</small>
+          {admin && !t.archived_at && t.status !== "done" && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                await act("approve", {
+                  request_id: request.id,
+                  deadline: utc(f.get("deadline")),
+                });
+              }}
+            >
+              <TaskDateTime
+                label="Предложенная или другая дата"
+                name="deadline"
+                defaultValue={localInput(request.proposed_deadline)}
+                required
+              />
+              <div className="form-actions">
+                <button
+                  className="outline"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void act("reject", { request_id: request.id })}
+                >
+                  Отклонить
+                </button>
+                <button className="primary" disabled={busy}>
+                  Согласовать
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+      {canChangeDeadline && (
+        <button
+          className="deadline-button"
+          aria-expanded={deadlineForm}
+          onClick={() => setDeadlineForm(!deadlineForm)}
+        >
+          <CalendarDays size={15} />
+          {admin
+            ? "Установить или изменить срок"
+            : t.deadline
+              ? "Запросить перенос срока"
+              : "Предложить срок"}
+          <ArrowUpRight size={14} />
+        </button>
+      )}
+      {canChangeDeadline && deadlineForm && (
+        <form
+          className="inset-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            if (
+              await act(admin ? "set_deadline" : "request_deadline", {
+                deadline: utc(f.get("deadline")),
+                reason: f.get("reason"),
+              })
+            )
+              setDeadlineForm(false);
+          }}
+        >
+          <TaskDateTime
+            label="Новый срок · по Москве"
+            name="deadline"
+            defaultValue={localInput(t.deadline)}
+            required
+            hint={admin ? undefined : "Руководитель получит запрос. Новый срок вступит в силу после согласования."}
+          />
+          {!admin && (
+            <label>
+              Причина переноса {t.deadline ? "*" : "(необязательно)"}
+              <textarea
+                placeholder="Например, появилась срочная задача"
+                name="reason"
+                required={!!t.deadline}
+                rows={3}
+                maxLength={4000}
+              />
+            </label>
+          )}
+          <button className="primary" disabled={busy}>
+            {admin ? "Установить срок" : "Отправить запрос"}
+          </button>
+        </form>
+      )}
       {overdue(t, now) && (
         <div className="deadline-warning">
           <Clock size={18} />
@@ -397,97 +500,6 @@ export function TaskDrawer({
           </label>
           <button className="primary" disabled={busy}>
             Вернуть в работу
-          </button>
-        </form>
-      )}
-      {request && (
-        <div className="deadline-request">
-          <span className="eyebrow">СРОК НА СОГЛАСОВАНИИ</span>
-          <h3>{date(request.proposed_deadline, true)}</h3>
-          <p>{request.reason || "Предложен первоначальный срок"}</p>
-          <small>Официальный срок не изменится до принятия запроса.</small>
-          {admin && !t.archived_at && t.status !== "done" && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                await act("approve", {
-                  request_id: request.id,
-                  deadline: utc(f.get("deadline")),
-                });
-              }}
-            >
-              <TaskDateTime
-                label="Предложенная или другая дата"
-                name="deadline"
-                defaultValue={localInput(request.proposed_deadline)}
-                required
-              />
-              <div className="form-actions">
-                <button
-                  className="outline"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void act("reject", { request_id: request.id })}
-                >
-                  Отклонить
-                </button>
-                <button className="primary" disabled={busy}>
-                  Согласовать
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
-      )}
-      {canEdit && !request && !t.archived_at && t.status !== "done" && (
-        <button
-          className="deadline-button"
-          onClick={() => setDeadlineForm(!deadlineForm)}
-        >
-          <CalendarDays size={15} />
-          {admin
-            ? "Установить или изменить срок"
-            : t.deadline
-              ? "Запросить перенос срока"
-              : "Предложить срок"}
-          <ArrowUpRight size={14} />
-        </button>
-      )}
-      {canEdit && deadlineForm && (
-        <form
-          className="inset-form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            if (
-              await act(admin ? "set_deadline" : "request_deadline", {
-                deadline: utc(f.get("deadline")),
-                reason: f.get("reason"),
-              })
-            )
-              setDeadlineForm(false);
-          }}
-        >
-          <TaskDateTime
-            label="Новый срок · по Москве"
-            name="deadline"
-            defaultValue={localInput(t.deadline)}
-            required
-          />
-          {!admin && (
-            <label>
-              Причина {t.deadline ? "*" : "(необязательно)"}
-              <textarea
-                name="reason"
-                required={!!t.deadline}
-                rows={3}
-                maxLength={4000}
-              />
-            </label>
-          )}
-          <button className="primary" disabled={busy}>
-            {admin ? "Установить срок" : "Отправить запрос"}
           </button>
         </form>
       )}
