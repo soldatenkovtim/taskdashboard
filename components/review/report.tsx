@@ -1,3 +1,4 @@
+import { Dropdown } from "../dropdown";
 import { useState } from "react";
 import {
   groups,
@@ -291,31 +292,25 @@ export function Analytics({ reports }: { reports: Report[] }) {
     <article>
       <div className="line360">
         <h2>Аналитика команды</h2>
-        <select
-          aria-label="Команда"
+        <Dropdown
+          label="Команда"
           value={team}
-          onChange={(e) => setTeam(e.target.value)}
-        >
-          <option value="">Все команды</option>
-          {Array.from(new Set(reports.map((r) => r.person.team)))
-            .filter(Boolean)
-            .map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-        </select>
-        <select
-          aria-label="Группа"
+          onChange={setTeam}
+          options={[
+            { value: "", label: "Все команды" },
+            ...Array.from(new Set(reports.map((r) => r.person.team)))
+              .filter(Boolean)
+              .map((value) => ({ value, label: value })),
+          ]}
+        />
+        <Dropdown
+          label="Группа"
           value={line}
-          onChange={(e) => setLine(e.target.value as Line)}
-        >
-          {keys
+          onChange={(v) => setLine(v as Line)}
+          options={keys
             .filter((k) => k !== "self")
-            .map((k) => (
-              <option key={k} value={k}>
-                {lines[k]}
-              </option>
-            ))}
-        </select>
+            .map((value) => ({ value, label: lines[value] }))}
+        />
         <button onClick={() => csv(table)}>CSV</button>
         <button onClick={() => xlsx(table)}>XLSX</button>
       </div>

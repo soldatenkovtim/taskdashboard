@@ -1,4 +1,5 @@
 "use client";
+import { Dropdown } from "../dropdown";
 import { useEffect, useState } from "react";
 import { Plus, Copy } from "lucide-react";
 import type { Profile } from "@/lib/types";
@@ -120,28 +121,29 @@ function Monitor({ c, preview }: { c: Cycle; preview: Preview }) {
             value={filter}
             onChange={(e) => set(e.target.value)}
           />
-          <select
-            aria-label="Подразделение"
+          <Dropdown
+            label="Подразделение"
             value={team}
-            onChange={(e) => setTeam(e.target.value)}
-          >
-            <option value="">Все команды</option>
-            {Array.from(new Set(spec.people.map((p) => p.team)))
-              .filter(Boolean)
-              .map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-          </select>
-          <select
-            aria-label="Статус"
+            onChange={setTeam}
+            options={[
+              { value: "", label: "Все команды" },
+              ...Array.from(new Set(spec.people.map((p) => p.team)))
+                .filter(Boolean)
+                .map((value) => ({ value, label: value })),
+            ]}
+          />
+          <Dropdown
+            label="Статус"
             value={state}
-            onChange={(e) => setState(e.target.value)}
-          >
-            <option value="">Все статусы</option>
-            {["Завершён", "В процессе", "Не начат"].map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+            onChange={setState}
+            options={[
+              { value: "", label: "Все статусы" },
+              ...["Завершён", "В процессе", "Не начат"].map((value) => ({
+                value,
+                label: value,
+              })),
+            ]}
+          />
         </div>
         {spec.people
           .filter(
@@ -273,21 +275,19 @@ export default function Reviews({
               </button>
             )}
             {items?.length ? (
-              <select
-                aria-label="Цикл"
-                value={item?.id}
-                onChange={(e) => {
-                  select(e.target.value);
+              <Dropdown
+                label="Цикл"
+                value={item?.id ?? ""}
+                onChange={(v) => {
+                  select(v);
                   show("");
                   say("");
                 }}
-              >
-                {items.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.title} · {i.start} · {i.status}
-                  </option>
-                ))}
-              </select>
+                options={items.map((i) => ({
+                  value: i.id,
+                  label: [i.title, i.start, i.status].join(" · "),
+                }))}
+              />
             ) : null}
             <button className="outline" disabled={busy} onClick={() => run()}>
               Обновить
