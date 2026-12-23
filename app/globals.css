@@ -3269,3 +3269,54 @@ body:has(.landing) { background: #0e1018; }
 }
 .workspace .board-toolbar { scroll-margin-top: 16px; }
 .workspace .board-toolbar:focus-visible { outline: 1px solid var(--silver); outline-offset: 4px; }
+
+/* Shared listbox controls, from compact card actions to full-width form fields. */
+.dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.dropdown-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dropdown-trigger > svg { flex: none; color: var(--muted); }
+.dropdown-trigger[data-state="open"] { border-color: var(--silver); }
+.dropdown-trigger[data-state="open"] > svg { transform: rotate(180deg); }
+.dropdown-trigger:disabled { cursor: default; }
+.dropdown-menu {
+  z-index: 100;
+  min-width: var(--radix-select-trigger-width);
+  max-width: min(24rem, var(--radix-select-content-available-width));
+  max-height: min(20rem, var(--radix-select-content-available-height));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: 0 8px 28px #0006;
+}
+.dropdown-options { padding: 4px; }
+.dropdown-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 3px;
+  outline: none;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.dropdown-option[data-state="checked"] { font-weight: 600; }
+.dropdown-option[data-highlighted] { background: var(--line); }
+.dropdown-option[data-disabled] { color: var(--muted); opacity: .6; cursor: default; }
+.dropdown-option svg { display: block; }

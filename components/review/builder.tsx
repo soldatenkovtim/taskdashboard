@@ -1,3 +1,4 @@
+import { Dropdown } from "../dropdown";
 import { useState } from "react";
 import {
   groups,
@@ -187,7 +188,7 @@ export default function Builder({
           разделе «Команда» и профиле.
         </p>
         {people.map((p) => (
-          <div key={p.id} className="grid360">
+          <div key={p.id} className="grid360 people360">
             {(["name", "job", "team"] as const).map((k, i) => (
               <label key={k}>
                 {["Имя", "Должность", "Команда"][i]}
@@ -199,23 +200,21 @@ export default function Builder({
                 />
               </label>
             ))}
-            <label>
+            <div className="boss360">
               Руководитель
-              <select
+              <Dropdown
+                label={"Руководитель · " + p.name}
                 value={p.boss}
-                onChange={(e) => changePerson(p.id, { boss: e.target.value })}
-              >
-                <option value="">Не указан</option>
-                {people
-                  .filter((u) => u.manager && u.id !== p.id)
-                  .map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
+                onChange={(boss) => changePerson(p.id, { boss })}
+                options={[
+                  { value: "", label: "Не указан" },
+                  ...people
+                    .filter((u) => u.manager && u.id !== p.id)
+                    .map((u) => ({ value: u.id, label: u.name })),
+                ]}
+              />
+            </div>
+            <label className="manager360">
               <input
                 type="checkbox"
                 checked={p.manager}
@@ -312,19 +311,15 @@ export default function Builder({
                   value={b.title}
                   onChange={(e) => change((x) => (x.title = e.target.value))}
                 />
-                <select
-                  aria-label="Тип блока"
+                <Dropdown
+                  label="Тип блока"
                   value={b.type}
-                  onChange={(e) =>
-                    change((x) => (x.type = e.target.value as Block["type"]))
-                  }
-                >
-                  {Object.entries(types).map(([v, l]) => (
-                    <option key={v} value={v}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(v) => change((x) => (x.type = v as Block["type"]))}
+                  options={Object.entries(types).map(([value, label]) => ({
+                    value,
+                    label,
+                  }))}
+                />
                 <button
                   type="button"
                   onClick={() => edit((v) => v.blocks.splice(i, 1))}
@@ -365,27 +360,20 @@ export default function Builder({
                       />{" "}
                       Обязательный
                     </label>
-                    <select
-                      aria-label="Кому показывать"
+                    <Dropdown
+                      label="Кому показывать"
                       value={q.when}
-                      onChange={(e) =>
+                      onChange={(v) =>
                         change(
-                          (x) =>
-                            (x.questions[j].when = e.target
-                              .value as Question["when"]),
+                          (x) => (x.questions[j].when = v as Question["when"]),
                         )
                       }
-                    >
-                      {Object.entries({
+                      options={Object.entries({
                         all: "Всем",
                         others: "Кроме себя",
                         ...groups,
-                      }).map(([v, l]) => (
-                        <option key={v} value={v}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
+                      }).map(([value, label]) => ({ value, label }))}
+                    />
                     {[-1, 1].map((n) => (
                       <button
                         type="button"
