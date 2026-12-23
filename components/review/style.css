@@ -325,3 +325,31 @@
     min-width: 0 !important;
   }
 }
+.stats360 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 12px;
+  margin: 20px 0;
+  color: var(--muted);
+}
+.stats360 strong {
+  display: block;
+  color: var(--ink);
+  font-size: 20px;
+}
+.days360 {
+  max-height: 240px;
+  overflow: auto;
+}
+.days360 > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 85px 1fr 40px;
+  gap: 12px;
+}
+.days360 progress {
+  margin: 12px 0;
+}
+.edit360 {
+  flex-basis: 100%;
+}

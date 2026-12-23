@@ -65,7 +65,14 @@ export async function POST(req: NextRequest) {
         auth: { persistSession: false, autoRefreshToken: false },
       });
       store = async (op, p) => {
-        const { data, error } = await server.rpc("review_store", { op, p });
+        const { data, error } =
+          op === "settings"
+            ? await server.rpc("review_settings", { p })
+            : await server.rpc("review_store", { op, p });
+        if (op === "settings" && error?.code === "PGRST202")
+          throw new ReviewError(
+            "Для редактирования примените миграцию 013_review_settings.sql в Supabase.",
+          );
         if (error) throw error;
         return data;
       };

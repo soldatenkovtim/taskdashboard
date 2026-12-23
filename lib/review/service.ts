@@ -158,7 +158,10 @@ export function ballot(
         draft: { step: d.step, kind: d.kind, answers: { ...scores, ...notes } },
       };
 }
+export type Settings = Pick<Spec, "title" | "description" | "end">;
 export type Request360 = {
+  settings?: Settings;
+  original?: Settings;
   action: string;
   token?: string;
   id?: string;
@@ -346,6 +349,38 @@ export async function review(
   check(admin && c, "Нет доступа");
   const expected = c.phase,
     base = { id, expected };
+  if (action === "settings") {
+    const { settings, original } = req;
+    check(
+      c.phase === "live" && c.spec.end >= today(),
+      "Сбор ответов уже завершён",
+    );
+    check(
+      settings &&
+        original &&
+        text(settings.title, 120) &&
+        settings.title.trim() &&
+        text(settings.description, 2000),
+      "Проверьте название и описание",
+    );
+    const { title, description, end } = settings;
+    check(
+      typeof end === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(end) &&
+        Number.isFinite(Date.parse(end)) &&
+        new Date(end).toISOString().startsWith(end) &&
+        end >= today() &&
+        end >= c.spec.start,
+      "Проверьте дату окончания",
+    );
+    return store("settings", {
+      id,
+      title: title.trim(),
+      description,
+      end,
+      original,
+    });
+  }
   if (action === "launch") validate(c.spec, profiles);
   if (action === "moderate") {
     check(status(c) === "Завершён" && typeof req.approved === "boolean");
