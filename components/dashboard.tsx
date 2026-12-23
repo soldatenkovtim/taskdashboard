@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
+  ClipboardList,
   LayoutGrid,
   FolderOpen,
   ChartNoAxesCombined,
@@ -27,6 +28,7 @@ import {
   Settings2,
   Link2,
 } from "lucide-react";
+import Reviews from "./review";
 import ProjectFiles from "./project-files";
 import NoirCharacter from "./noir-character";
 import { flawlessWeek } from "@/lib/noir-character";
@@ -48,16 +50,22 @@ export type Mutate = (
   action: string,
   payload: Record<string, unknown>,
 ) => Promise<boolean>;
-type View = "files" | "board" | "overview" | "approvals" | "team" | "archive";
+type View = "review" | "files" | "board" | "overview" | "approvals" | "team" | "archive";
 const nav = [
   { id: "board", label: "Доска задач", icon: LayoutGrid },
   { id: "overview", label: "Обзор команды", icon: ChartNoAxesCombined },
   { id: "approvals", label: "Согласования", icon: CheckCheck },
   { id: "team", label: "Команда", icon: Users },
+  { id: "review", label: "Оценка 360°", icon: ClipboardList },
   { id: "archive", label: "Архив", icon: Archive },
   { id: "files", label: "Файлы проектов", icon: FolderOpen },
 ] as const;
 const notificationLabels: Record<string, string> = {
+  review_launch: "Вам назначена оценка 360°",
+  review_deadline: "Скоро закончится оценка 360°",
+  review_unfinished: "У вас остался черновик оценки 360°",
+  review_reminder: "Завершите оценку 360°",
+  review_published: "Ваш отчёт 360° опубликован",
   assigned: "Вам назначена задача",
   deadline_requested: "Новый запрос срока",
   deadline_approved: "Срок согласован",
@@ -70,10 +78,12 @@ export default function Dashboard({
   setup = false,
   previewRole = "admin",
   previewData,
+  reviewPreview,
 }: {
   setup?: boolean;
   previewRole?: "admin" | "employee";
   previewData?: Data;
+  reviewPreview?: Data["profiles"];
 }) {
   const [data, setData] = useState<Data | null>(
       setup ? (previewData ?? null) : null,
@@ -299,6 +309,7 @@ export default function Dashboard({
       mutationLock.current = false;
     }
   }
+  const reviewUser = data?.profile ?? reviewPreview?.find(p => p.role === previewRole);
   const admin = setup
       ? previewRole === "admin"
       : data?.profile.role === "admin",
@@ -445,7 +456,7 @@ export default function Dashboard({
         <span className="nav-caption">ПРОСТРАНСТВО</span>
         <nav>
           {nav
-            .filter((n) => admin || n.id === "board" || n.id === "files")
+            .filter((n) => admin || n.id === "board" || n.id === "files" || n.id === "review")
             .map((n) => (
               <button
                 key={n.id}
@@ -531,7 +542,7 @@ export default function Dashboard({
           <div className="page-heading">
             <div>
               <h1>
-                {view === "files"
+                {view === "review" ? "Оценка 360°" : view === "files"
                   ? "Файлы проектов"
                   : view === "board"
                     ? "Дела идут."
@@ -545,7 +556,7 @@ export default function Dashboard({
                 <span className="heading-spark">✳</span>
               </h1>
               <p>
-                {view === "files"
+                {view === "review" ? "Обратная связь и развитие команды" : view === "files"
                   ? "Документы, ссылки и результаты работы — по проектам."
                   : view === "board"
                     ? "От первой идеи до последней галочки. Всё в одном контуре."
@@ -558,10 +569,10 @@ export default function Dashboard({
                           : "Завершённые главы тоже заслуживают своего места."}
               </p>
             </div>
-            <button className="primary create-button" onClick={newTask}>
+            {view !== "review" && <button className="primary create-button" onClick={newTask}>
               <Plus size={18} />
               Новая задача
-            </button>
+            </button>}
           </div>
           {view === "overview" && (
             <section className="stats-strip" aria-label="Состояние задач">
@@ -619,7 +630,7 @@ export default function Dashboard({
               </button>
             </section>
           )}
-          {setup && (
+          {setup && view !== "review" && (
             <div className="setup-banner">
               <span className="setup-symbol">
                 <Link2 size={17} />
@@ -656,7 +667,7 @@ export default function Dashboard({
               )}
             </div>
           )}
-          {setup && (
+          {setup && view !== "review" && (
             <div className="preview-density">
               Демо-нагрузка:{" "}
               {[5, 15, 30].map((count) => (
@@ -684,6 +695,7 @@ export default function Dashboard({
               </button>
             </div>
           )}
+          {view === "review" && reviewUser && <Reviews me={reviewUser} profiles={reviewPreview ?? profiles} preview={setup ? previewRole : undefined} />}
           {view === "files" && (
             <ProjectFiles tasks={tasks} writableTasks={admin ? tasks : tasks.filter(t => t.assignee_id === data?.profile.id)} preview={setup} />
           )}
@@ -1603,6 +1615,7 @@ export default function Dashboard({
                     key={n.id}
                     className={n.is_read ? "read" : ""}
                     onClick={() => {
+                      if (n.type.startsWith("review_")) navigate("review");
                       if (n.task_id) setSelected(n.task_id);
                       setNotifications(false);
                     }}
@@ -1611,7 +1624,7 @@ export default function Dashboard({
                     <div>
                       <strong>{notificationLabels[n.type] ?? n.type}</strong>
                       <p>
-                        {tasks.find((t) => t.id === n.task_id)?.title ??
+                        {n.type.startsWith("review_") ? "Перейти к оценке" : tasks.find((t) => t.id === n.task_id)?.title ??
                           "Задача недоступна"}
                       </p>
                       <small>{date(n.created_at, true)}</small>
