@@ -47,7 +47,7 @@ export function initial(
       : "Помогите определить сильные стороны и направления развития.",
     start: today(),
     end: today(14),
-    min: prior?.min ?? 3,
+    min: 3,
     people: people.map((p) => ({ ...p, boss: exists(p.boss) ? p.boss : "" })),
     targets,
     matrix: Object.fromEntries(
@@ -155,7 +155,7 @@ export default function Builder({
                   "Название цикла",
                   "Начало · МСК",
                   "Окончание · МСК",
-                  "Порог публикации",
+                  "Мин. внешних ответов",
                 ][i]
               }
               <input
