@@ -1,3 +1,4 @@
+import { activity } from "../lib/review/activity";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -101,7 +102,16 @@ test("Одна ссылка для 10 гостей, самооценка адм�
     "create schema auth;create function auth.uid() returns text language sql as $$ select 'a'::text $$;create role anon;create role authenticated;create role service_role;create table profiles(id text,access_status text);insert into profiles values('a','active'),('b','active');create table notifications(recipient_id text,type text);",
   );
   await db.exec(readFileSync("supabase/migrations/012_review360.sql", "utf8"));
+  await db.exec(
+    readFileSync("supabase/migrations/013_review_settings.sql", "utf8"),
+  );
   async function store(op: string, p: unknown) {
+    if (op === "settings")
+      return (
+        await db.query<{ r: string }>("select review_settings($1::jsonb) r", [
+          JSON.stringify(p),
+        ])
+      ).rows[0].r;
     return (
       await db.query<{ r: unknown }>("select review_store($1,$2::jsonb) r", [
         op,
@@ -112,6 +122,7 @@ test("Одна ссылка для 10 гостей, самооценка адм�
   await db.exec("set role anon");
   await assert.rejects(() => store("list", {}));
   await db.exec("set role authenticated");
+  await assert.rejects(() => store("settings", {}), /permission denied/);
   await assert.rejects(() => db.query("select * from review_votes"));
   await assert.rejects(() => store("list", {}));
   await db.exec("set role service_role");
@@ -181,13 +192,34 @@ test("Одна ссылка для 10 гостей, самооценка адм�
     admin,
   );
   await call(submission);
+  const original = {
+    title: "Обновлено",
+    description: spec.description,
+    end: spec.end,
+  };
+  const settings = {
+    title: "Продлённый цикл",
+    description: "Изменено",
+    end: today(12),
+  };
+  const update = { action: "settings", id, original, settings };
+  await assert.rejects(() => call(update, member));
+  await assert.rejects(() =>
+    call({ ...update, settings: { ...settings, end: today(-1) } }, admin),
+  );
+  await call(update, admin);
+  await assert.rejects(() => call(update, admin), /changed/);
   const current = await list(admin);
+  assert.equal(current.title, settings.title);
+  assert.equal(current.end, settings.end);
+  assert.equal(current.cycle!.links.a.token, token);
   assert.equal(current.cycle!.links.a.dates.length, 10);
   assert.equal(current.reports.length, 0);
   assert.equal(current.assignments[0].state, "Завершён");
   await assert.rejects(() => call({ action: "close", id }, member));
   await call({ action: "close", id }, admin);
   await assert.rejects(() => call(submission, undefined, "guest:new"));
+  await assert.rejects(() => call({ ...update, original: settings }, admin));
   const result = (await list(admin)).reports[0];
   assert.equal(result.count, 10);
   assert.equal(result.rows[0].self, 4);
@@ -208,4 +240,31 @@ test("Одна ссылка для 10 гостей, самооценка адм�
     1,
   );
   assert.equal((await list(member)).reports.length, 0);
+});
+
+test("Динамика сотрудника объединяет гостей и назначения по Москве без самооценки", () => {
+  const link = {
+    token: "t",
+    dates: ["2026-12-20", "2026-12-21"],
+    guests: 1,
+    progress: { a: "2026-12-20T14:00:00Z", b: "2026-12-20T21:30:00Z", c: null },
+  };
+  assert.deepEqual(activity("a", link), {
+    received: 3,
+    started: 2,
+    self: true,
+    days: [
+      ["2026-12-20", 1],
+      ["2026-12-21", 2],
+    ],
+  });
+  assert.deepEqual(activity("c", link), {
+    received: 4,
+    started: 1,
+    self: false,
+    days: [
+      ["2026-12-20", 2],
+      ["2026-12-21", 2],
+    ],
+  });
 });

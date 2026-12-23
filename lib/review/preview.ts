@@ -20,6 +20,20 @@ async function init() {
 export async function demoStore(op: string, p: unknown) {
   if (!devPreviewEnabled()) throw Error();
   const db = await (scope.reviewDemo ??= init());
+  if (op === "settings") {
+    await db.exec(
+      await readFile(
+        process.cwd() + "/supabase/migrations/013_review_settings.sql",
+        "utf8",
+      ),
+    );
+    return (
+      await db.query<{ value: string }>(
+        "select review_settings($1::jsonb) as value",
+        [JSON.stringify(p)],
+      )
+    ).rows[0].value;
+  }
   return (
     await db.query<{ value: unknown }>(
       "select review_store($1,$2::jsonb) as value",

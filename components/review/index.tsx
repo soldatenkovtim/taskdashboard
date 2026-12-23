@@ -1,4 +1,5 @@
 "use client";
+import { Activity, EditSettings } from "./activity";
 import { Dropdown } from "../dropdown";
 import { useEffect, useState } from "react";
 import { Plus, Copy } from "lucide-react";
@@ -16,7 +17,15 @@ import Builder, { initial } from "./builder";
 import Survey from "./survey";
 import { Personal, Analytics } from "./report";
 
-function Monitor({ c, preview }: { c: Cycle; preview: Preview }) {
+function Monitor({
+  c,
+  preview,
+  choose,
+}: {
+  c: Cycle;
+  preview: Preview;
+  choose: (id: string) => void;
+}) {
   const [filter, set] = useState(""),
     [team, setTeam] = useState(""),
     [state, setState] = useState(""),
@@ -74,6 +83,7 @@ function Monitor({ c, preview }: { c: Cycle; preview: Preview }) {
           <div key={id} className="line360">
             <Avatar name={p.name} avatar={p.avatar} />
             <strong>{p.name}</strong>
+            <button onClick={() => choose(id)}>Динамика</button>
             <small>
               Ответов ·{" "}
               {l.dates.length +
@@ -108,7 +118,7 @@ function Monitor({ c, preview }: { c: Cycle; preview: Preview }) {
       })}
       {copied === "manual" && <p>Выделите ссылку и скопируйте вручную.</p>}
       <details>
-        <summary>Динамика и назначения</summary>
+        <summary>Все назначения и ответы по циклу</summary>
         <p>
           {Array.from(new Set(dates))
             .sort()
@@ -201,6 +211,24 @@ export default function Reviews({
     [tab, show] = useState("");
   const item = items?.find((i) => i.id === selected) ?? items?.[0],
     cycle = item?.cycle;
+  const personId = cycle
+    ? cycle.spec.targets.includes(tab)
+      ? tab
+      : cycle.spec.targets.includes(me.id)
+        ? me.id
+        : cycle.spec.targets[0]
+    : "";
+  function scrollTo(id: string) {
+    requestAnimationFrame(() =>
+      document
+        .getElementById(id)
+        ?.scrollIntoView({ block: "start", behavior: "smooth" }),
+    );
+  }
+  function focusPerson(id: string) {
+    show(id);
+    scrollTo("activity360");
+  }
   async function run(body?: Request360) {
     lock(true);
     fail("");
@@ -219,8 +247,10 @@ export default function Reviews({
           say("Напоминания отправлены в раздел уведомлений.");
       }
       set(await request<Overview[]>(preview, { action: "list" }));
+      return true;
     } catch (e) {
       fail((e as Error).message);
+      return false;
     } finally {
       lock(false);
     }
@@ -228,6 +258,14 @@ export default function Reviews({
   useEffect(() => {
     void run();
   }, [preview]);
+  useEffect(() => {
+    if (!admin || busy || seed || token || cycle?.phase !== "live") return;
+    const refresh = () => {
+      void run();
+    };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [admin, busy, seed, token, cycle?.phase, preview]);
   if (token)
     return (
       <div className="r360">
@@ -235,7 +273,13 @@ export default function Reviews({
           token={token}
           preview={preview}
           back={() => {
+            const target = item?.assignments.find((a) => a.token === token)
+              ?.person.id;
             open("");
+            if (admin && item && target) {
+              select(item.id);
+              focusPerson(target);
+            }
             void run();
           }}
         />
@@ -321,9 +365,24 @@ export default function Reviews({
                 </small>
               </div>
               <p>{item.description}</p>
+              {error && <p role="alert">{error}</p>}
               {cycle && (
                 <>
                   <div className="line360">
+                    {cycle.phase === "live" && item.end >= today() && (
+                      <EditSettings
+                        cycle={cycle}
+                        busy={busy}
+                        save={(settings, original) =>
+                          run({
+                            action: "settings",
+                            id: item.id,
+                            settings,
+                            original,
+                          })
+                        }
+                      />
+                    )}
                     <button
                       className="outline"
                       onClick={() =>
@@ -377,7 +436,9 @@ export default function Reviews({
                               if (
                                 !["close", "publish"].includes(action) ||
                                 confirm(
-                                  label + "? Отменить это действие нельзя.",
+                                  action === "close"
+                                    ? "Завершить сбор ответов для всех сотрудников? Все ссылки закроются. Если оценок мало, групповые баллы останутся скрыты."
+                                    : label + "? Отменить это действие нельзя.",
                                 )
                               )
                                 void run({ id: item.id, action });
@@ -389,7 +450,27 @@ export default function Reviews({
                     )}
                   </div>
                   {cycle.phase !== "draft" && (
-                    <Monitor c={cycle} preview={preview} />
+                    <div id="activity360">
+                      <Activity
+                        cycle={cycle}
+                        me={me.id}
+                        personId={personId}
+                        choose={show}
+                        report={
+                          item.reports.length
+                            ? () => {
+                                show(personId);
+                                scrollTo("reports360");
+                              }
+                            : undefined
+                        }
+                      />
+                      <Monitor
+                        c={cycle}
+                        preview={preview}
+                        choose={focusPerson}
+                      />
+                    </div>
                   )}
                 </>
               )}
@@ -398,6 +479,12 @@ export default function Reviews({
                   <h3>
                     Мои анкеты · {done} из {item.assignments.length}
                   </h3>
+                  {!admin && (
+                    <p>
+                      Здесь показаны анкеты, которые заполняете вы. После
+                      публикации вам доступен только ваш личный отчёт.
+                    </p>
+                  )}
                   <progress value={done} max={item.assignments.length} />
                   {item.assignments.map((a) => (
                     <div key={a.token} className="line360">
@@ -415,6 +502,19 @@ export default function Reviews({
                         }
                       </span>
                       <small>{a.state}</small>
+                      {cycle && (
+                        <button
+                          className="outline"
+                          onClick={() => focusPerson(a.person.id)}
+                        >
+                          Динамика ответов
+                        </button>
+                      )}
+                      {a.state === "Завершён" && (
+                        <small>
+                          Ответ отправлен и больше не редактируется.
+                        </small>
+                      )}
                       {a.state !== "Завершён" && item.status === "Активен" && (
                         <button
                           className="primary"
@@ -429,6 +529,7 @@ export default function Reviews({
               )}
               {!!item.reports.length && (
                 <>
+                  <h2 id="reports360">Результаты оценки</h2>
                   {admin && (
                     <div className="line360">
                       <button
@@ -441,7 +542,7 @@ export default function Reviews({
                         <button
                           key={r.person.id}
                           className={
-                            (tab || item.reports[0].person.id) === r.person.id
+                            tab !== "team" && personId === r.person.id
                               ? "primary"
                               : "outline"
                           }
@@ -457,7 +558,7 @@ export default function Reviews({
                   ) : (
                     <Personal
                       report={
-                        item.reports.find((r) => r.person.id === tab) ??
+                        item.reports.find((r) => r.person.id === personId) ??
                         item.reports[0]
                       }
                       moderate={
@@ -480,7 +581,7 @@ export default function Reviews({
         </>
       )}
       {busy && <p role="status">Загрузка…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && (!item || seed) && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
     </div>
   );
