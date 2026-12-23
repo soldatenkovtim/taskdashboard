@@ -396,10 +396,11 @@ export default function Reviews({
                         className="outline"
                         onClick={() => {
                           edit(cycle.id);
-                          const { title, start, end } = cycle.spec;
+                          const { title, start, end, min } = cycle.spec;
                           build({
                             ...initial(profiles, me.id, cycle.spec, true),
                             title,
+                            min,
                             start,
                             end,
                           });

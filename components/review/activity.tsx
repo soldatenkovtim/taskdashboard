@@ -95,18 +95,15 @@ export function Activity({
       ) : (
         <p>Пока никто не отправил оценку этого сотрудника.</p>
       )}
+      <strong>
+        Внешних ответов получено · {received}　Минимум · {spec.min}
+        {received < spec.min && <>　Не хватает · {spec.min - received}</>}
+      </strong>
       <p>
-        {!report &&
-          "Баллы и комментарии откроются администратору после завершения цикла. "}
-        Для среднего балла по компетенции нужно не менее {spec.min} числовых
-        оценок от разных людей. Самооценка и «Не могу оценить» не учитываются.
+        {!report && "Администратор увидит результаты после завершения цикла. "}
+        Для расчёта среднего балла по каждой компетенции нужны оценки от{" "}
+        {spec.min} разных людей. Самооценка и «Не могу оценить» не учитываются.
       </p>
-      {received < spec.min && (
-        <strong>
-          До порога не хватает как минимум {spec.min - received} внешних
-          ответов.
-        </strong>
-      )}
     </article>
   );
 }
@@ -121,12 +118,12 @@ export function EditSettings({
   save: (settings: Settings, original: Settings) => Promise<boolean>;
 }) {
   const [original, edit] = useState<Settings>();
-  const { title, description, end, start } = cycle.spec;
+  const { title, description, end, start, min } = cycle.spec;
   if (!original)
     return (
       <button
         className="outline"
-        onClick={() => edit({ title, description, end })}
+        onClick={() => edit({ title, description, end, min })}
       >
         Редактировать цикл
       </button>
@@ -143,6 +140,7 @@ export function EditSettings({
               title: String(values.get("title")),
               description: String(values.get("description")),
               end: String(values.get("end")),
+              min: Number(values.get("min")),
             },
             original,
           )
@@ -175,7 +173,22 @@ export function EditSettings({
             required
           />
         </label>
+        <label>
+          Мин. внешних ответов
+          <input
+            name="min"
+            type="number"
+            defaultValue={original.min}
+            min={3}
+            step={1}
+            required
+          />
+        </label>
       </div>
+      <p>
+        Минимум — 3. Порог действует для всех сотрудников этого цикла, включая
+        уже полученные ответы.
+      </p>
       <label>
         Цель опроса
         <textarea

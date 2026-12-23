@@ -66,9 +66,15 @@ export async function POST(req: NextRequest) {
       });
       store = async (op, p) => {
         const { data, error } =
-          op === "settings"
-            ? await server.rpc("review_settings", { p })
-            : await server.rpc("review_store", { op, p });
+          op === "threshold"
+            ? await server.rpc("review_threshold", { p })
+            : op === "settings"
+              ? await server.rpc("review_settings", { p })
+              : await server.rpc("review_store", { op, p });
+        if (op === "threshold" && error?.code === "PGRST202")
+          throw new ReviewError(
+            "Для изменения порога примените миграцию 014_review_threshold.sql в Supabase.",
+          );
         if (op === "settings" && error?.code === "PGRST202")
           throw new ReviewError(
             "Для редактирования примените миграцию 013_review_settings.sql в Supabase.",

@@ -158,7 +158,7 @@ export function ballot(
         draft: { step: d.step, kind: d.kind, answers: { ...scores, ...notes } },
       };
 }
-export type Settings = Pick<Spec, "title" | "description" | "end">;
+export type Settings = Pick<Spec, "title" | "description" | "end" | "min">;
 export type Request360 = {
   settings?: Settings;
   original?: Settings;
@@ -363,7 +363,12 @@ export async function review(
         text(settings.description, 2000),
       "Проверьте название и описание",
     );
-    const { title, description, end } = settings;
+    const { title, description, end, min } = settings;
+    check(
+      Number.isSafeInteger(min) && min >= 3,
+      "Укажите целое число внешних ответов от 3",
+    );
+    check(original.min === c.spec.min, "Порог изменился. Обновите страницу.");
     check(
       typeof end === "string" &&
         /^\d{4}-\d{2}-\d{2}$/.test(end) &&
@@ -373,7 +378,8 @@ export async function review(
         end >= c.spec.start,
       "Проверьте дату окончания",
     );
-    return store("settings", {
+    return store(min === original.min ? "settings" : "threshold", {
+      min,
       id,
       title: title.trim(),
       description,

@@ -105,7 +105,16 @@ test("Одна ссылка для 10 гостей, самооценка адм�
   await db.exec(
     readFileSync("supabase/migrations/013_review_settings.sql", "utf8"),
   );
+  await db.exec(
+    readFileSync("supabase/migrations/014_review_threshold.sql", "utf8"),
+  );
   async function store(op: string, p: unknown) {
+    if (op === "threshold")
+      return (
+        await db.query<{ r: string }>("select review_threshold($1::jsonb) r", [
+          JSON.stringify(p),
+        ])
+      ).rows[0].r;
     if (op === "settings")
       return (
         await db.query<{ r: string }>("select review_settings($1::jsonb) r", [
@@ -122,6 +131,7 @@ test("Одна ссылка для 10 гостей, самооценка адм�
   await db.exec("set role anon");
   await assert.rejects(() => store("list", {}));
   await db.exec("set role authenticated");
+  await assert.rejects(() => store("threshold", {}), /permission denied/);
   await assert.rejects(() => store("settings", {}), /permission denied/);
   await assert.rejects(() => db.query("select * from review_votes"));
   await assert.rejects(() => store("list", {}));
@@ -134,7 +144,7 @@ test("Одна ссылка для 10 гостей, самооценка адм�
   const id = (await call({ action: "draft", spec }, admin)) as string;
   assert.equal(await list(member), undefined);
   await call(
-    { action: "draft", spec: { ...spec, title: "Обновлено" }, id },
+    { action: "draft", spec: { ...spec, min: 10, title: "Обновлено" }, id },
     admin,
   );
   assert.equal((await list(admin)).title, "Обновлено");
@@ -193,11 +203,13 @@ test("Одна ссылка для 10 гостей, самооценка адм�
   );
   await call(submission);
   const original = {
+    min: 10,
     title: "Обновлено",
     description: spec.description,
     end: spec.end,
   };
   const settings = {
+    min: 3,
     title: "Продлённый цикл",
     description: "Изменено",
     end: today(12),
@@ -207,9 +219,19 @@ test("Одна ссылка для 10 гостей, самооценка адм�
   await assert.rejects(() =>
     call({ ...update, settings: { ...settings, end: today(-1) } }, admin),
   );
+  for (const min of [2, 3.5]) {
+    await assert.rejects(() =>
+      call({ ...update, settings: { ...settings, min } }, admin),
+    );
+    await assert.rejects(
+      () => store("threshold", { id, ...settings, original, min }),
+      /invalid threshold/,
+    );
+  }
   await call(update, admin);
-  await assert.rejects(() => call(update, admin), /changed/);
+  await assert.rejects(() => call(update, admin), /Порог изменился/);
   const current = await list(admin);
+  assert.equal(current.cycle?.spec.min, 3);
   assert.equal(current.title, settings.title);
   assert.equal(current.end, settings.end);
   assert.equal(current.cycle!.links.a.token, token);
