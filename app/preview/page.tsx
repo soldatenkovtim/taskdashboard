@@ -16,6 +16,7 @@ export default async function PreviewPage({
     <Dashboard
       setup
       previewRole={role === "employee" ? "employee" : "admin"}
+      reviewPreview={previewData(5, role === "employee" ? "employee" : "admin").profiles}
       previewData={
         size
           ? previewData(size, role === "employee" ? "employee" : "admin")

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "@/components/review/style.css";
 export const metadata: Metadata = {
   title: "Контур — задачи команды",
   description:

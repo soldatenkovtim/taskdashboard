@@ -23,7 +23,10 @@ export async function GET() {
       { status: 500 },
     );
   if (profile.access_status !== "active") return NextResponse.json({ profile });
-  const sync = await db.rpc("sync_overdue");
+  const [sync] = await Promise.all([
+    db.rpc("sync_overdue"),
+    process.env.SUPABASE_SECRET_KEY ? db.rpc("review_due") : undefined,
+  ]);
   if (sync.error)
     return NextResponse.json({ error: sync.error.message }, { status: 400 });
   const { data, error: readError } = await db.rpc("workspace_data");
