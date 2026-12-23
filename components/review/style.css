@@ -13,6 +13,57 @@
 .public360 {
   padding: clamp(16px, 4vw, 48px);
 }
+body:has(.public360, .thanks360) {
+  background: var(--paper);
+}
+body:has(.public360, .thanks360)::before {
+  content: none;
+}
+.r360 article.thanks360 {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0;
+  background: #101117;
+}
+.thanks360 > div {
+  flex: 1;
+  padding: clamp(24px, 4vw, 38px);
+}
+.r360 .thanks360 h2 {
+  font: italic 400 clamp(32px, 4vw, 42px) / 1.08 Georgia, serif;
+  text-wrap: balance;
+  margin: 0 0 16px;
+}
+.r360 .thanks360 p {
+  margin: 0;
+  text-wrap: balance;
+}
+.thanks360 picture {
+  width: min(38%, 256px);
+  align-self: stretch;
+  mask-image: linear-gradient(to right, transparent, black 24%);
+}
+.thanks360 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (max-width: 600px) {
+  .r360 article.thanks360 {
+    flex-direction: column-reverse;
+    text-align: center;
+  }
+  .thanks360 picture {
+    width: min(100%, 256px);
+    align-self: center;
+    mask-image: radial-gradient(ellipse 52% 72% at 50% 35%, black 70%, transparent);
+  }
+  .thanks360 > div {
+    padding-top: 8px;
+    padding-bottom: 32px;
+  }
+}
 .r360 h2 {
   font-size: clamp(21px, 3vw, 27px);
   letter-spacing: -0.04em;

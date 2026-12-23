@@ -127,9 +127,23 @@ export default function Survey({
       </div>
       {!form && !error && <p>Загружаем анкету…</p>}
       {form?.done ? (
-        <article>
-          <h2>Спасибо за обратную связь!</h2>
-          <p>Ответ принят. Повторное заполнение недоступно.</p>
+        <article className="thanks360" role="status">
+          <div>
+            <h2>Спасибо за обратную связь!</h2>
+            <p>Ответ принят. Повторное заполнение недоступно.</p>
+          </div>
+          <picture>
+            <source
+              media="(prefers-reduced-motion: reduce)"
+              srcSet="/reactions/v2/youre-the-boss-poster.webp"
+            />
+            <img
+              src="/reactions/v2/youre-the-boss.gif"
+              width={256}
+              height={256}
+              alt="Героиня Контура отправляет воздушный поцелуй"
+            />
+          </picture>
         </article>
       ) : (
         form &&
